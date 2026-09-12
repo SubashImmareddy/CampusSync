@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import logo from './assets/logo.png';
+import logo from '../assets/logo.png';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -40,16 +40,15 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 flex items-center justify-center p-4 transition-colors duration-200">
-      <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 p-8 rounded-3xl shadow-xl w-full max-w-md relative overflow-hidden">
+    <div className="min-h-screen bg-gray-50 dark:bg-zinc-950 flex flex-col items-center justify-center p-4 transition-colors duration-200">
+      <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 p-8 rounded-3xl shadow-xl w-full max-w-md relative overflow-hidden">
         
         <div className="absolute top-0 left-0 w-full h-1 bg-blue-600"></div>
 
-{/* --- BRANDING HEADER --- */}
         <div className="flex flex-col items-center mb-8 mt-2">
           <img src={logo} alt="CampusSync Logo" className="h-16 w-16 object-contain mb-2" />
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white tracking-wide">CampusSync</h2>
-          <p className="text-gray-500 dark:text-slate-400 text-[10px] uppercase tracking-widest font-bold mt-1">
+          <p className="text-gray-500 dark:text-zinc-400 text-[10px] uppercase tracking-widest font-bold mt-1">
             Centralized Academic Scheduling
           </p>
         </div>
@@ -83,14 +82,13 @@ export default function Login() {
             )}
 
             <form onSubmit={handleLogin} className="space-y-5">
-              {/* --- INDUSTRY STANDARD PLACEHOLDERS --- */}
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-slate-400 mb-2">Email Address</label>
                 <input 
                   type="email" 
                   value={email} 
                   onChange={(e) => setEmail(e.target.value)} 
-                  className="w-full bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:border-blue-500 outline-none transition" 
+                  className="w-full bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:border-blue-500 outline-none transition" 
                   placeholder="Enter your email"
                   required 
                 />
@@ -111,7 +109,7 @@ export default function Login() {
                   type="password" 
                   value={password} 
                   onChange={(e) => setPassword(e.target.value)} 
-                  className="w-full bg-gray-50 dark:bg-slate-950 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:border-blue-500 outline-none transition" 
+                  className="w-full bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-slate-700 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:border-blue-500 outline-none transition" 
                   placeholder="Enter your password"
                   required 
                 />
@@ -128,6 +126,9 @@ export default function Login() {
           </div>
         )}
       </div>
+      <footer style={{ textAlign: 'center', marginTop: '20px', color: '#888', fontSize: '14px' }}>
+        © 2026 Subash Reddy. All rights reserved.
+      </footer>
     </div>
   );
 }
