@@ -29,8 +29,8 @@ export default function Navbar() {
   const setFontScale = (size) => { document.documentElement.style.fontSize = size; localStorage.setItem('textSize', size); setTextSize(size); };
 
   useEffect(() => { if (token && role !== 'admin') fetchNotifications(); }, [token, role]);
-  const fetchNotifications = async () => { try { setNotifications((await axios.get('http://localhost:5000/api/notifications', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
-  const markAsRead = async (id) => { try { await axios.put(`http://localhost:5000/api/notifications/${id}/read`, {}, { headers: { Authorization: `Bearer ${token}` } }); fetchNotifications(); } catch (err) {} };
+  const fetchNotifications = async () => { try { setNotifications((await axios.get('https://campussync-api-pwdr.onrender.com/api/notifications', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
+  const markAsRead = async (id) => { try { await axios.put(`https://campussync-api-pwdr.onrender.com/api/notifications/${id}/read`, {}, { headers: { Authorization: `Bearer ${token}` } }); fetchNotifications(); } catch (err) {} };
   const handleLogout = () => { localStorage.removeItem('token'); localStorage.removeItem('role'); localStorage.removeItem('forceReset'); navigate('/login'); };
 
   const unreadCount = notifications.filter(n => !n.is_read).length;

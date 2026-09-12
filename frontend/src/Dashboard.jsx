@@ -34,9 +34,9 @@ function AdminDashboard() {
   const token = localStorage.getItem('token');
 
   useEffect(() => { fetchRooms(); fetchBookings(); fetchUsers(); }, []);
-  const fetchRooms = async () => { try { setRooms((await axios.get('http://localhost:5000/api/rooms')).data); } catch (err) {} };
-  const fetchBookings = async () => { try { setBookings((await axios.get('http://localhost:5000/api/bookings', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
-  const fetchUsers = async () => { try { setUsers((await axios.get('http://localhost:5000/api/users', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
+  const fetchRooms = async () => { try { setRooms((await axios.get('https://campussync-api-pwdr.onrender.com/api/rooms')).data); } catch (err) {} };
+  const fetchBookings = async () => { try { setBookings((await axios.get('https://campussync-api-pwdr.onrender.com/api/bookings', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
+  const fetchUsers = async () => { try { setUsers((await axios.get('https://campussync-api-pwdr.onrender.com/api/users', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
 
   return (
     <div className="flex w-full h-full relative">
@@ -100,7 +100,7 @@ function SidebarBtn({ active, onClick, icon, label, isSidebarOpen }) {
 // --- TAB 1: Live Overview ---
 function AdminOverview({ rooms, bookings }) {
   const [timetable, setTimetable] = useState([]);
-  useEffect(() => { axios.get('http://localhost:5000/api/semester/timetable').then(res => setTimetable(res.data)).catch(console.error); }, []);
+  useEffect(() => { axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable').then(res => setTimetable(res.data)).catch(console.error); }, []);
   const now = new Date(); const currentDay = now.toLocaleDateString('en-US', { weekday: 'long' }); 
   const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
@@ -137,24 +137,24 @@ function AdminSemester({ rooms, token }) {
   const [allocSubjectId, setAllocSubjectId] = useState(''); const [allocDay, setAllocDay] = useState('Monday'); const [allocStart, setAllocStart] = useState('09:00'); const [allocEnd, setAllocEnd] = useState('10:00'); const [allocRoomId, setAllocRoomId] = useState('');
 
   useEffect(() => { fetchSubjects(); fetchTimetable(); }, []);
-  const fetchSubjects = async () => { try { setSubjects((await axios.get('http://localhost:5000/api/semester/subjects')).data); } catch (err) {} };
-  const fetchTimetable = async () => { try { setTimetable((await axios.get('http://localhost:5000/api/semester/timetable')).data); } catch (err) {} };
+  const fetchSubjects = async () => { try { setSubjects((await axios.get('https://campussync-api-pwdr.onrender.com/api/semester/subjects')).data); } catch (err) {} };
+  const fetchTimetable = async () => { try { setTimetable((await axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable')).data); } catch (err) {} };
 
   const handleSaveSubjects = async (e) => {
     e.preventDefault(); setFeedback({ type: '', text: '' });
     const validTheory = theoryNames.filter(name => name && name.trim()); const validLabs = labNames.filter(name => name && name.trim());
     if (validTheory.length === 0 && validLabs.length === 0) return setFeedback({ type: 'error', text: 'Please fill in at least one subject.' });
-    try { await axios.post('http://localhost:5000/api/semester/subjects', { year: parseInt(year), semester: parseInt(sem), theory: validTheory, labs: validLabs }, { headers: { Authorization: `Bearer ${token}` } }); setFeedback({ type: 'success', text: 'Saved successfully!' }); setNumTheory(''); setNumLabs(''); setTheoryNames([]); setLabNames([]); fetchSubjects(); } catch (err) { setFeedback({ type: 'error', text: 'Database error' }); }
+    try { await axios.post('https://campussync-api-pwdr.onrender.com/api/semester/subjects', { year: parseInt(year), semester: parseInt(sem), theory: validTheory, labs: validLabs }, { headers: { Authorization: `Bearer ${token}` } }); setFeedback({ type: 'success', text: 'Saved successfully!' }); setNumTheory(''); setNumLabs(''); setTheoryNames([]); setLabNames([]); fetchSubjects(); } catch (err) { setFeedback({ type: 'error', text: 'Database error' }); }
   };
   
-  const promptDeleteSubject = (id) => setDialog({ type: 'confirm', title: 'Delete Subject', message: 'Remove this subject and its timetable allocations permanently?', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/semester/subjects/${id}`, { headers: { Authorization: `Bearer ${token}` } }); fetchSubjects(); fetchTimetable(); } catch (err) {} setDialog(null); } });
-  const promptClearTerm = () => setDialog({ type: 'confirm', title: 'Clear Entire Term', message: `Are you sure you want to clear ALL subjects for Year ${viewYear}, Semester ${viewSem}?`, confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/semester/subjects-clear/${viewYear}/${viewSem}`, { headers: { Authorization: `Bearer ${token}` } }); fetchSubjects(); fetchTimetable(); } catch (err) {} setDialog(null); } });
+  const promptDeleteSubject = (id) => setDialog({ type: 'confirm', title: 'Delete Subject', message: 'Remove this subject and its timetable allocations permanently?', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/semester/subjects/${id}`, { headers: { Authorization: `Bearer ${token}` } }); fetchSubjects(); fetchTimetable(); } catch (err) {} setDialog(null); } });
+  const promptClearTerm = () => setDialog({ type: 'confirm', title: 'Clear Entire Term', message: `Are you sure you want to clear ALL subjects for Year ${viewYear}, Semester ${viewSem}?`, confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/semester/subjects-clear/${viewYear}/${viewSem}`, { headers: { Authorization: `Bearer ${token}` } }); fetchSubjects(); fetchTimetable(); } catch (err) {} setDialog(null); } });
   
   const handleAllocate = async (e) => {
     e.preventDefault(); if (!allocSubjectId || !allocRoomId) return setFeedback({ type: 'error', text: 'Select subject and room.' });
-    try { await axios.post('http://localhost:5000/api/semester/timetable', { subjectId: allocSubjectId, roomId: allocRoomId, dayOfWeek: allocDay, startTime: allocStart, endTime: allocEnd }, { headers: { Authorization: `Bearer ${token}` } }); setFeedback({ type: 'success', text: 'Allocated successfully!' }); fetchTimetable(); } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Error allocating room' }); }
+    try { await axios.post('https://campussync-api-pwdr.onrender.com/api/semester/timetable', { subjectId: allocSubjectId, roomId: allocRoomId, dayOfWeek: allocDay, startTime: allocStart, endTime: allocEnd }, { headers: { Authorization: `Bearer ${token}` } }); setFeedback({ type: 'success', text: 'Allocated successfully!' }); fetchTimetable(); } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Error allocating room' }); }
   };
-  const promptDeleteAllocation = (id) => setDialog({ type: 'confirm', title: 'Remove Class', message: 'Remove this class from the master timetable?', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/semester/timetable/${id}`, { headers: { Authorization: `Bearer ${token}` } }); fetchTimetable(); } catch (err) {} setDialog(null); } });
+  const promptDeleteAllocation = (id) => setDialog({ type: 'confirm', title: 'Remove Class', message: 'Remove this class from the master timetable?', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/semester/timetable/${id}`, { headers: { Authorization: `Bearer ${token}` } }); fetchTimetable(); } catch (err) {} setDialog(null); } });
   
   const filteredSubjects = subjects.filter(s => String(s.year) === String(viewYear) && String(s.semester) === String(viewSem));
 
@@ -261,7 +261,7 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
 
   const executeAction = async (id, action, notes = '') => {
     let payload = { action }; if (action === 'reallocate') payload.newRoomId = newRoomId; else payload.notes = notes;
-    try { await axios.put(`http://localhost:5000/api/bookings/${id}`, payload, { headers: { Authorization: `Bearer ${token}` } }); setReallocatingId(null); refreshBookings(); } catch (err) {}
+    try { await axios.put(`https://campussync-api-pwdr.onrender.com/api/bookings/${id}`, payload, { headers: { Authorization: `Bearer ${token}` } }); setReallocatingId(null); refreshBookings(); } catch (err) {}
   };
 
   const handleActionClick = (id, action) => {
@@ -269,7 +269,7 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
     if (action === 'reject') { setDialog({ type: 'prompt', title: 'Reject Request', message: 'Provide a reason for rejection:', placeholder: 'e.g., Room maintenance...', confirmText: 'Reject Request', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: (notes) => { executeAction(id, 'reject', notes); setDialog(null); } }); }
   };
   
-  const promptClearRejected = () => setDialog({ type: 'confirm', title: 'Clear Records', message: `Delete ${clearFilter === 'all' ? 'ALL' : '24h old'} rejected requests?`, confirmText: 'Clear Records', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/bookings/clear-rejected?filter=${clearFilter}`, { headers: { Authorization: `Bearer ${token}` } }); refreshBookings(); } catch (err) {} setDialog(null); } });
+  const promptClearRejected = () => setDialog({ type: 'confirm', title: 'Clear Records', message: `Delete ${clearFilter === 'all' ? 'ALL' : '24h old'} rejected requests?`, confirmText: 'Clear Records', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/bookings/clear-rejected?filter=${clearFilter}`, { headers: { Authorization: `Bearer ${token}` } }); refreshBookings(); } catch (err) {} setDialog(null); } });
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
@@ -325,9 +325,9 @@ function AdminUsers({ users, refreshUsers, token }) {
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [role, setRole] = useState('faculty');
   const [year, setYear] = useState('1'); const [sem, setSem] = useState('1'); const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-  const handleCreate = async (e) => { e.preventDefault(); try { await axios.post('http://localhost:5000/api/auth/register', { name, email, password, role, year: role === 'student' ? parseInt(year) : null, semester: role === 'student' ? parseInt(sem) : null }); setName(''); setEmail(''); setPassword(''); refreshUsers(); setFeedback({ type: 'success', text: 'User account created.' }); } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Creation failed' }); } };
-  const promptToggle = (id, current) => setDialog({ type: 'confirm', title: current === 'active' ? 'Freeze Account' : 'Unfreeze Account', message: `Are you sure you want to ${current === 'active' ? 'freeze' : 'unfreeze'} this user?`, confirmText: current === 'active' ? 'Freeze' : 'Unfreeze', confirmColor: 'bg-amber-600 hover:bg-amber-700', onConfirm: async () => { try { await axios.put(`http://localhost:5000/api/users/${id}/status`, { status: current === 'active' ? 'frozen' : 'active' }, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); } catch (err) {} setDialog(null); } });
-  const promptDelete = (id) => setDialog({ type: 'confirm', title: 'Delete User', message: 'Permanently delete this user?', confirmText: 'Delete', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/users/${id}`, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); } catch (err) {} setDialog(null); } });
+  const handleCreate = async (e) => { e.preventDefault(); try { await axios.post('https://campussync-api-pwdr.onrender.com/api/auth/register', { name, email, password, role, year: role === 'student' ? parseInt(year) : null, semester: role === 'student' ? parseInt(sem) : null }); setName(''); setEmail(''); setPassword(''); refreshUsers(); setFeedback({ type: 'success', text: 'User account created.' }); } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Creation failed' }); } };
+  const promptToggle = (id, current) => setDialog({ type: 'confirm', title: current === 'active' ? 'Freeze Account' : 'Unfreeze Account', message: `Are you sure you want to ${current === 'active' ? 'freeze' : 'unfreeze'} this user?`, confirmText: current === 'active' ? 'Freeze' : 'Unfreeze', confirmColor: 'bg-amber-600 hover:bg-amber-700', onConfirm: async () => { try { await axios.put(`https://campussync-api-pwdr.onrender.com/api/users/${id}/status`, { status: current === 'active' ? 'frozen' : 'active' }, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); } catch (err) {} setDialog(null); } });
+  const promptDelete = (id) => setDialog({ type: 'confirm', title: 'Delete User', message: 'Permanently delete this user?', confirmText: 'Delete', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/users/${id}`, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); } catch (err) {} setDialog(null); } });
 
   const renderGroup = (title, list) => (
     <div className="mb-8">
@@ -389,8 +389,8 @@ function AdminBulkOps({ refreshUsers, token }) {
   const [delYear, setDelYear] = useState('1'); const [delSem, setDelSem] = useState('1');
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-  const promptBulkCreate = (e) => { e.preventDefault(); setDialog({ type: 'confirm', title: 'Bulk Provision Engine', message: `Generate student accounts from roll ${bStart} to ${bEnd}?`, confirmText: 'Generate Database', confirmColor: 'bg-emerald-600 hover:bg-emerald-700', onConfirm: async () => { setIsGenerating(true); try { const res = await axios.post('http://localhost:5000/api/auth/bulk-register', { collegeCode: bCollege, admissionYear: bAdmYear, deptCode: bDept, startRoll: bStart, endRoll: bEnd, year: bYear, semester: bSem }, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); setFeedback({ type: 'success', text: res.data.message }); } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error }); } setIsGenerating(false); setDialog(null); } }); };
-  const promptBatchDelete = (e) => { e.preventDefault(); setDialog({ type: 'confirm', title: 'Batch Delete (Danger)', message: `⚠️ DANGER: Permanently delete ALL students in Year ${delYear}, Semester ${delSem}?`, confirmText: 'Delete Batch', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/users/batch?year=${delYear}&semester=${delSem}`, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); setFeedback({ type: 'success', text: 'Batch deleted.' }); } catch (err) { setFeedback({ type: 'error', text: 'Failed to delete.' }); } setDialog(null); } }); };
+  const promptBulkCreate = (e) => { e.preventDefault(); setDialog({ type: 'confirm', title: 'Bulk Provision Engine', message: `Generate student accounts from roll ${bStart} to ${bEnd}?`, confirmText: 'Generate Database', confirmColor: 'bg-emerald-600 hover:bg-emerald-700', onConfirm: async () => { setIsGenerating(true); try { const res = await axios.post('https://campussync-api-pwdr.onrender.com/api/auth/bulk-register', { collegeCode: bCollege, admissionYear: bAdmYear, deptCode: bDept, startRoll: bStart, endRoll: bEnd, year: bYear, semester: bSem }, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); setFeedback({ type: 'success', text: res.data.message }); } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error }); } setIsGenerating(false); setDialog(null); } }); };
+  const promptBatchDelete = (e) => { e.preventDefault(); setDialog({ type: 'confirm', title: 'Batch Delete (Danger)', message: `⚠️ DANGER: Permanently delete ALL students in Year ${delYear}, Semester ${delSem}?`, confirmText: 'Delete Batch', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/users/batch?year=${delYear}&semester=${delSem}`, { headers: { Authorization: `Bearer ${token}` } }); refreshUsers(); setFeedback({ type: 'success', text: 'Batch deleted.' }); } catch (err) { setFeedback({ type: 'error', text: 'Failed to delete.' }); } setDialog(null); } }); };
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -443,10 +443,10 @@ function FacultyDashboard() {
   const [dialog, setDialog] = useState(null); 
   const [rooms, setRooms] = useState([]); const [myBookings, setMyBookings] = useState([]); const token = localStorage.getItem('token');
   useEffect(() => { fetchRooms(); fetchMyBookings(); }, []);
-  const fetchRooms = async () => { try { setRooms((await axios.get('http://localhost:5000/api/rooms')).data); } catch (err) {} };
-  const fetchMyBookings = async () => { try { setMyBookings((await axios.get('http://localhost:5000/api/faculty/bookings', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
+  const fetchRooms = async () => { try { setRooms((await axios.get('https://campussync-api-pwdr.onrender.com/api/rooms')).data); } catch (err) {} };
+  const fetchMyBookings = async () => { try { setMyBookings((await axios.get('https://campussync-api-pwdr.onrender.com/api/faculty/bookings', { headers: { Authorization: `Bearer ${token}` } })).data); } catch (err) {} };
   
-  const promptCancel = (id) => setDialog({ type: 'confirm', title: 'Cancel Reservation', message: 'Are you sure you want to cancel this booking?', confirmText: 'Cancel Booking', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`http://localhost:5000/api/bookings/${id}`, { headers: { Authorization: `Bearer ${token}` } }); fetchMyBookings(); } catch (err) {} setDialog(null); } });
+  const promptCancel = (id) => setDialog({ type: 'confirm', title: 'Cancel Reservation', message: 'Are you sure you want to cancel this booking?', confirmText: 'Cancel Booking', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/bookings/${id}`, { headers: { Authorization: `Bearer ${token}` } }); fetchMyBookings(); } catch (err) {} setDialog(null); } });
 
   return (
     <div className="w-full p-4 md:p-8 max-w-7xl mx-auto flex flex-col lg:grid lg:grid-cols-2 gap-6 md:gap-8 overflow-y-auto h-full overflow-x-hidden">
@@ -480,8 +480,8 @@ function StudentDashboard() {
   const [filterYear, setFilterYear] = useState('1'); const [filterSem, setFilterSem] = useState('1');
 
   useEffect(() => {
-    axios.get('http://localhost:5000/api/semester/timetable').then(res => setTimetable(res.data)).catch(()=>{});
-    axios.get('http://localhost:5000/api/bookings').then(res => setOverrides(res.data.filter(b => b.status === 'approved'))).catch(()=>{});
+    axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable').then(res => setTimetable(res.data)).catch(()=>{});
+    axios.get('https://campussync-api-pwdr.onrender.com/api/bookings').then(res => setOverrides(res.data.filter(b => b.status === 'approved'))).catch(()=>{});
   }, []);
 
   const todayStr = new Date().toLocaleDateString();
@@ -565,7 +565,7 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
     e.preventDefault();
     if (!selectedRoomId) return setFeedback({ type: 'error', text: 'No room selected.' });
     try {
-      const res = await axios.post('http://localhost:5000/api/bookings', { roomId: selectedRoomId, startTime: `${selectedDate}T${startTime}:00`, endTime: `${selectedDate}T${endTime}:00`, purpose: purpose || 'Reserved', yearAllocated: parseInt(targetYear), semesterAllocated: parseInt(targetSemester) }, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await axios.post('https://campussync-api-pwdr.onrender.com/api/bookings', { roomId: selectedRoomId, startTime: `${selectedDate}T${startTime}:00`, endTime: `${selectedDate}T${endTime}:00`, purpose: purpose || 'Reserved', yearAllocated: parseInt(targetYear), semesterAllocated: parseInt(targetSemester) }, { headers: { Authorization: `Bearer ${token}` } });
       setFeedback({ type: 'success', text: res.data.message });
       if (onBookingSuccess) onBookingSuccess();
     } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Conflict detected.' }); }
@@ -637,7 +637,7 @@ function ForceResetScreen() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) return setError("Passwords do not match."); if (newPassword.length < 6) return setError("Password must be at least 6 characters.");
-    try { const token = localStorage.getItem('token'); await axios.put('http://localhost:5000/api/users/force-reset-password', { newPassword }, { headers: { Authorization: `Bearer ${token}` } }); localStorage.removeItem('forceReset'); window.location.reload(); } catch (err) { setError("Failed to update password. Please try again."); }
+    try { const token = localStorage.getItem('token'); await axios.put('https://campussync-api-pwdr.onrender.com/api/users/force-reset-password', { newPassword }, { headers: { Authorization: `Bearer ${token}` } }); localStorage.removeItem('forceReset'); window.location.reload(); } catch (err) { setError("Failed to update password. Please try again."); }
   };
 
   return (
