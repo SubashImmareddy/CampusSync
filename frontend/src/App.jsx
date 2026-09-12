@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import Login from './LoginScreen';
+import Login from './Login';
 import Dashboard from './Dashboard';
 
 export default function App() {
