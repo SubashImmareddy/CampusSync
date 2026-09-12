@@ -11,13 +11,20 @@ export default function Login() {
   const [showHelp, setShowHelp] = useState(false);
   const navigate = useNavigate();
 
-  useEffect(() => {
+useEffect(() => {
+    // 1. If they already have a token, send them straight to the dashboard
+    const token = localStorage.getItem('token');
+    if (token) {
+      navigate('/dashboard');
+    }
+
+    // 2. Set the theme
     if (localStorage.theme === 'light') {
       document.documentElement.classList.remove('dark');
     } else {
       document.documentElement.classList.add('dark');
     }
-  }, []);
+  }, [navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
