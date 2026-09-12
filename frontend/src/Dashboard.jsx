@@ -25,11 +25,19 @@ export default function Dashboard() {
   return (
     <div className="h-screen bg-gray-50 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 flex flex-col transition-colors duration-200 overflow-hidden">
       <Navbar />
+      
+      {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden relative w-full">
         {role === 'admin' && <AdminDashboard />}
         {role === 'faculty' && <FacultyDashboard />}
         {role === 'student' && <StudentDashboard />}
       </div>
+
+      {/* --- DASHBOARD FOOTER --- */}
+      <footer className="py-2 text-center text-[10px] md:text-xs font-medium text-gray-500 dark:text-zinc-500 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 z-40">
+        © 2026 Subash Reddy. All rights reserved.
+      </footer>
+      
     </div>
   );
 }
