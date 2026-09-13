@@ -597,13 +597,28 @@ function StudentDashboard() {
 // SHARED BOOKING PANEL
 // ==========================================
 function BookingPanel({ role, rooms, token, onBookingSuccess }) {
-  const [selectedFloor, setSelectedFloor] = useState('1'); const [selectedRoomId, setSelectedRoomId] = useState('');
-  const [targetYear, setTargetYear] = useState('1'); const [targetSemester, setTargetSemester] = useState('1');
-  const [selectedDate, setSelectedDate] = useState(''); const [startTime, setStartTime] = useState('09:00'); const [endTime, setEndTime] = useState('10:00');
-  const [purpose, setPurpose] = useState(''); const [feedback, setFeedback] = useState({ type: '', text: '' });
+  const [selectedFloor, setSelectedFloor] = useState('1'); 
+  const [selectedRoomId, setSelectedRoomId] = useState('');
+  const [targetYear, setTargetYear] = useState('1'); 
+  const [targetSemester, setTargetSemester] = useState('1');
+  const [selectedDate, setSelectedDate] = useState(''); 
+  const [startTime, setStartTime] = useState('09:00'); 
+  const [endTime, setEndTime] = useState('10:00');
+  const [purpose, setPurpose] = useState(''); 
+  const [feedback, setFeedback] = useState({ type: '', text: '' });
+  
+  // 1. ADDED: State to hold the timetable for conflict checking
+  const [masterTimetable, setMasterTimetable] = useState([]);
 
   const floorRooms = useMemo(() => { return rooms.filter(room => room.name.startsWith(selectedFloor)); }, [rooms, selectedFloor]);
   useEffect(() => { if (floorRooms.length > 0) setSelectedRoomId(floorRooms[0].id); else setSelectedRoomId(''); }, [floorRooms]);
+
+  // 2. ADDED: Fetch the timetable so the form knows what rooms are busy
+  useEffect(() => {
+    axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable')
+      .then(res => setMasterTimetable(res.data))
+      .catch(() => {});
+  }, []);
 
   const validDates = useMemo(() => {
     const dates = []; const today = new Date(); const maxDays = role === 'admin' ? 180 : 7; 
@@ -615,10 +630,32 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
     return dates;
   }, [role]);
 
-  // 4. TIMEZONE FIX: Convert times to ISO before sending to backend
   const handleBooking = async (e) => {
     e.preventDefault();
     if (!selectedRoomId) return setFeedback({ type: 'error', text: 'No room selected.' });
+
+    // 3. ADDED: Strict Conflict Checker Logic
+    const dayOfWeek = new Date(selectedDate).toLocaleDateString('en-US', { weekday: 'long' });
+    const selectedRoom = rooms.find(r => String(r.id) === String(selectedRoomId));
+
+    const isDoubleBooked = masterTimetable.some(t => {
+      const isSameRoom = t.room_name === selectedRoom?.name;
+      const isSameDay = t.day_of_week === dayOfWeek;
+      
+      if (isSameRoom && isSameDay) {
+        // Format timetable times to match the HTML input (HH:mm)
+        const tStart = t.start_time.slice(0, 5); 
+        const tEnd = t.end_time.slice(0, 5);
+        // Overlap math: New Start is before Existing End AND New End is after Existing Start
+        return (startTime < tEnd && endTime > tStart);
+      }
+      return false;
+    });
+
+    if (isDoubleBooked) {
+      return setFeedback({ type: 'error', text: 'Double Booking Prevented: Room has a scheduled class at this time.' });
+    }
+
     try {
       const startIso = new Date(`${selectedDate}T${startTime}:00`).toISOString();
       const endIso = new Date(`${selectedDate}T${endTime}:00`).toISOString();
@@ -634,13 +671,13 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
       
       setFeedback({ type: 'success', text: res.data.message });
       if (onBookingSuccess) onBookingSuccess();
-    } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Conflict detected.' }); }
+    } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Conflict detected on server.' }); }
   };
 
   return (
     <section className="bg-white dark:bg-zinc-900/80 border border-gray-200 dark:border-zinc-800 p-5 md:p-8 rounded-2xl md:rounded-3xl shadow-sm h-fit w-full">
       <h2 className="text-lg md:text-xl font-bold text-gray-900 dark:text-white mb-4 md:mb-6">{role === 'admin' ? 'Allocate Room' : 'Reserve Room'}</h2>
-      {feedback.text && <div className={`mb-4 text-xs md:text-sm font-bold ${feedback.type === 'success' ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-rose-400'}`}>{feedback.text}</div>}
+      {feedback.text && <div className={`mb-4 text-xs md:text-sm font-bold p-3 rounded-lg border ${feedback.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-500/30 dark:text-emerald-400' : 'bg-red-50 border-red-200 text-red-700 dark:bg-rose-950/40 dark:border-rose-500/30 dark:text-rose-400'}`}>{feedback.text}</div>}
       
       <form onSubmit={handleBooking} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 border-b border-gray-200 dark:border-zinc-800 pb-4 mb-4">
