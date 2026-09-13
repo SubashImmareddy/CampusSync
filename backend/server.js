@@ -12,9 +12,11 @@ app.use(cors());
 app.use(express.json());
 app.use(helmet()); 
 
+// --- FIX: Added skipSuccessfulRequests ---
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, 
   max: 10, 
+  skipSuccessfulRequests: true, // Ignores successful logins (Status 200)
   message: { error: 'Too many login attempts from this IP, please try again after 15 minutes.' }
 });
 
@@ -150,7 +152,6 @@ const verifyToken = (req, res, next) => {
 app.post('/api/auth/register', async (req, res) => {
   try {
     const { name, email, password, role, year, semester } = req.body;
-    // --- FIX: Prevent "data and hash arguments required" crash ---
     if (!password) return res.status(400).json({ error: 'A password is required to create a user.' });
     
     const hashed = await bcrypt.hash(password, 10);
@@ -189,19 +190,16 @@ app.post('/api/auth/bulk-register', verifyToken, async (req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// --- UPDATED: BULLETPROOF LOGIN ROUTE ---
 app.post('/api/auth/login', loginLimiter, async (req, res) => { 
   try {
     const { email, password } = req.body;
     
-    // 1. Block empty submissions
     if (!email || !password) {
       return res.status(400).json({ error: 'Please enter both email and password.' });
     }
 
     const result = await pool.query('SELECT * FROM users WHERE email = $1', [email]);
     
-    // 2. Generic error if email isn't in database (Enterprise Security Practice)
     if (result.rows.length === 0) {
       return res.status(400).json({ error: 'Invalid email or password.' });
     }
@@ -210,7 +208,6 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
       return res.status(403).json({ error: 'This account has been frozen by the IT Administrator.' });
     }
     
-    // 3. Catch corrupted database rows (prevents the bcrypt "hash arguments" crash)
     if (!result.rows[0].password) {
       return res.status(400).json({ error: 'Invalid email or password.' });
     }
@@ -221,9 +218,8 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
     }
     
     const token = jwt.sign({ id: result.rows[0].id, role: result.rows[0].role }, process.env.JWT_SECRET || 'supersecretkey', { expiresIn: '8h' });
-    res.json({ token, role: result.rows[0].role, forceReset: result.rows[0].force_reset });
+    res.json({ token, role: result.rows[0].role, forceReset: result.rows[0].force_reset, year: result.rows[0].year, semester: result.rows[0].semester });
   } catch (err) { 
-    // 4. Never expose raw backend code errors to the frontend UI
     console.error("Login Error:", err.message);
     res.status(500).json({ error: 'Authentication service unavailable. Please contact support.' }); 
   }
@@ -380,7 +376,6 @@ app.get('/api/faculty/bookings', verifyToken, async (req, res) => {
   res.json((await pool.query(`SELECT b.id, b.start_time, b.end_time, b.purpose, b.status, b.admin_notes, b.year_allocated, b.semester_allocated, r.name as room_name FROM bookings b JOIN rooms r ON b.room_id = r.id WHERE b.user_id = $1 ORDER BY b.start_time DESC`, [req.user.id])).rows);
 });
 
-// --- FIX: ADDED ADVANCED CLEARING FILTERS ---
 app.delete('/api/bookings/clear-rejected', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Unauthorized' });
