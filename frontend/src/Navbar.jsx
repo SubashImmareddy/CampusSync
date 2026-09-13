@@ -37,10 +37,8 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 px-4 md:px-6 py-4 flex justify-between items-center relative z-40 transition-colors duration-200 w-full overflow-hidden">
+      <header className="bg-white dark:bg-zinc-900 border-b border-gray-200 dark:border-zinc-800 px-4 md:px-6 py-4 flex justify-between items-center relative z-50 transition-colors duration-200 w-full">
         
-        
-        {/* Brand Identity */}
         <div className="flex items-center space-x-3 max-w-[50%] md:max-w-none">
           <img src={logo} alt="CampusSync Logo" className="h-10 w-10 md:h-12 md:w-12 object-contain flex-shrink-0" />
           <div className="overflow-hidden">
@@ -60,7 +58,7 @@ export default function Navbar() {
               </button>
               
               {showInbox && (
-                <div className="absolute right-0 mt-2 w-72 md:w-80 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-xl rounded-lg p-4 max-h-96 overflow-y-auto">
+                <div className="absolute right-0 mt-2 w-72 md:w-80 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 shadow-xl rounded-lg p-4 max-h-96 overflow-y-auto z-[100]">
                   <h4 className="font-bold text-gray-900 dark:text-white mb-3 text-sm uppercase tracking-wider">Inbox</h4>
                   {notifications.length === 0 ? <p className="text-gray-500 dark:text-zinc-400 text-sm">No new messages.</p> : notifications.map(n => (
                     <div key={n.id} onClick={() => markAsRead(n.id)} className={`p-3 mb-2 rounded cursor-pointer text-sm ${n.is_read ? 'bg-gray-50 dark:bg-zinc-950 text-gray-500 dark:text-zinc-400' : 'bg-white dark:bg-zinc-800 text-gray-900 dark:text-white border border-blue-200 dark:border-blue-900/50 shadow-sm'}`}>{n.message}{!n.is_read && <span className="text-[10px] text-blue-600 dark:text-blue-400 block mt-1 font-semibold">Mark as read</span>}</div>
@@ -83,7 +81,7 @@ export default function Navbar() {
 
       {/* --- SETTINGS MODAL OVERLAY --- */}
       {showSettings && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-gray-900/40 dark:bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 w-full max-w-md rounded-xl shadow-2xl p-5 md:p-6 relative">
             <button onClick={() => setShowSettings(false)} className="absolute top-4 right-4 md:top-5 md:right-5 text-gray-400 hover:text-gray-900 dark:text-zinc-500 dark:hover:text-white transition">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
