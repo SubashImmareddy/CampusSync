@@ -11,7 +11,7 @@ export default function Login() {
   const [showHelp, setShowHelp] = useState(false);
   const navigate = useNavigate();
 
-useEffect(() => {
+  useEffect(() => {
     // 1. If they already have a token, send them straight to the dashboard
     const token = localStorage.getItem('token');
     if (token) {
@@ -37,6 +37,14 @@ useEffect(() => {
       localStorage.setItem('token', res.data.token);
       localStorage.setItem('role', res.data.role);
       localStorage.setItem('forceReset', res.data.forceReset);
+      
+      // --- NEW STUDENT LOCK LOGIC ---
+      // Captures the assigned year and semester straight from the database
+      const studentYear = res.data.year || res.data.user?.year;
+      const studentSem = res.data.semester || res.data.user?.semester;
+      if (studentYear) localStorage.setItem('year', studentYear);
+      if (studentSem) localStorage.setItem('semester', studentSem);
+      // ------------------------------
       
       navigate('/dashboard');
     } catch (err) {

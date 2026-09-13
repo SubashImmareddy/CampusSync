@@ -24,10 +24,14 @@ export default function Dashboard() {
 
   return (
     <div className="h-screen bg-gray-50 dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 flex flex-col transition-colors duration-200 overflow-hidden">
-      <Navbar />
       
-      {/* Main Content Area */}
-      <div className="flex-1 flex overflow-hidden relative w-full">
+      {/* 1. Z-INDEX FIX: Navbar is now wrapped so dropdowns stay on top */}
+      <div className="relative z-50">
+        <Navbar />
+      </div>
+      
+      {/* Main Content Area (z-0 to stay behind navbar dropdowns) */}
+      <div className="flex-1 flex overflow-hidden relative w-full z-0">
         {role === 'admin' && <AdminDashboard />}
         {role === 'faculty' && <FacultyDashboard />}
         {role === 'student' && <StudentDashboard />}
@@ -278,10 +282,22 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
   const [reallocatingId, setReallocatingId] = useState(null); 
   const [newRoomId, setNewRoomId] = useState('');
   const [clearFilter, setClearFilter] = useState('all');
+  
+  // 2. REALLOCATION FEEDBACK FIX: Added feedback state and handling
+  const [actionFeedback, setActionFeedback] = useState({ type: '', text: '' });
 
   const executeAction = async (id, action, notes = '') => {
     let payload = { action }; if (action === 'reallocate') payload.newRoomId = newRoomId; else payload.notes = notes;
-    try { await axios.put(`https://campussync-api-pwdr.onrender.com/api/bookings/${id}`, payload, { headers: { Authorization: `Bearer ${token}` } }); setReallocatingId(null); refreshBookings(); } catch (err) {}
+    try { 
+      await axios.put(`https://campussync-api-pwdr.onrender.com/api/bookings/${id}`, payload, { headers: { Authorization: `Bearer ${token}` } }); 
+      setReallocatingId(null); 
+      setActionFeedback({ type: 'success', text: action === 'reallocate' ? 'Room successfully reallocated!' : 'Request rejected.' });
+      refreshBookings(); 
+      setTimeout(() => setActionFeedback({ type: '', text: '' }), 4000);
+    } catch (err) {
+      setActionFeedback({ type: 'error', text: 'Action failed. Please try again.' });
+      setTimeout(() => setActionFeedback({ type: '', text: '' }), 4000);
+    }
   };
 
   const handleActionClick = (id, action) => {
@@ -303,6 +319,14 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
             <button onClick={promptClearRejected} className="bg-red-50 hover:bg-red-100 dark:bg-rose-950/40 text-red-600 dark:text-rose-300 px-3 py-1.5 rounded-lg text-xs font-bold border border-red-200 dark:border-rose-700/50 transition whitespace-nowrap">Clear</button>
           </div>
         </div>
+
+        {/* 2. REALLOCATION FEEDBACK FIX: Banner added here */}
+        {actionFeedback.text && (
+          <div className={`mb-4 p-3 rounded-lg text-xs md:text-sm font-bold border ${actionFeedback.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30' : 'bg-red-50 dark:bg-rose-950/40 text-red-700 dark:text-rose-400 border-red-200 dark:border-rose-500/30'}`}>
+            {actionFeedback.text}
+          </div>
+        )}
+
         <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1 md:pr-2">
           {bookings.map(b => (
             <div key={b.id} className="bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 p-4 rounded-xl flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4 transition">
@@ -496,8 +520,12 @@ function FacultyDashboard() {
 // 3. STUDENT DASHBOARD
 // ==========================================
 function StudentDashboard() {
-  const [timetable, setTimetable] = useState([]); const [overrides, setOverrides] = useState([]);
-  const [filterYear, setFilterYear] = useState('1'); const [filterSem, setFilterSem] = useState('1');
+  const [timetable, setTimetable] = useState([]); 
+  const [overrides, setOverrides] = useState([]);
+  
+  // 3. STUDENT FIX: Read the locked year and semester from storage (defaults to 1 if missing)
+  const studentYear = localStorage.getItem('year') || '1';
+  const studentSem = localStorage.getItem('semester') || '1';
 
   useEffect(() => {
     axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable').then(res => setTimetable(res.data)).catch(()=>{});
@@ -505,8 +533,8 @@ function StudentDashboard() {
   }, []);
 
   const todayStr = new Date().toLocaleDateString();
-  const todaysOverrides = overrides.filter(o => String(o.year_allocated) === filterYear && String(o.semester_allocated) === filterSem && new Date(o.start_time).toLocaleDateString() === todayStr);
-  const filteredTimetable = timetable.filter(t => String(t.year) === String(filterYear) && String(t.semester) === String(filterSem));
+  const todaysOverrides = overrides.filter(o => String(o.year_allocated) === studentYear && String(o.semester_allocated) === studentSem && new Date(o.start_time).toLocaleDateString() === todayStr);
+  const filteredTimetable = timetable.filter(t => String(t.year) === String(studentYear) && String(t.semester) === String(studentSem));
 
   return (
     <div className="w-full max-w-6xl mx-auto p-4 md:p-8 space-y-6 overflow-y-auto h-full overflow-x-hidden">
@@ -515,9 +543,15 @@ function StudentDashboard() {
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Student Timetable Portal</h1>
           <p className="text-gray-500 dark:text-zinc-400 text-xs md:text-sm mt-1">View scheduled classes and live room changes.</p>
         </div>
+        
+        {/* STUDENT FIX: Replaced dropdowns with locked visual badges */}
         <div className="flex flex-row gap-3 w-full sm:w-auto">
-          <select value={filterYear} onChange={e => { setFilterYear(e.target.value); setFilterSem(String(e.target.value * 2 - 1)); }} className="flex-1 sm:flex-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl px-3 md:px-4 py-2 text-sm text-blue-600 dark:text-indigo-400 font-bold focus:border-blue-500 outline-none"><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option></select>
-          <select value={filterSem} onChange={e => setFilterSem(e.target.value)} className="flex-1 sm:flex-none bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 rounded-xl px-3 md:px-4 py-2 text-sm text-indigo-600 dark:text-blue-400 font-bold focus:border-blue-500 outline-none"><option value={filterYear * 2 - 1}>Sem {filterYear * 2 - 1}</option><option value={filterYear * 2}>Sem {filterYear * 2}</option></select>
+          <span className="flex-1 sm:flex-none text-center bg-blue-50 dark:bg-indigo-900/20 border border-blue-200 dark:border-indigo-800/50 text-blue-700 dark:text-indigo-400 px-4 py-2 rounded-xl text-sm font-bold shadow-sm">
+            Year {studentYear}
+          </span>
+          <span className="flex-1 sm:flex-none text-center bg-indigo-50 dark:bg-blue-900/20 border border-indigo-200 dark:border-blue-800/50 text-indigo-700 dark:text-blue-400 px-4 py-2 rounded-xl text-sm font-bold shadow-sm">
+            Semester {studentSem}
+          </span>
         </div>
       </div>
 
@@ -540,7 +574,7 @@ function StudentDashboard() {
           <thead className="bg-gray-100 dark:bg-zinc-950 text-gray-600 dark:text-zinc-400"><tr><th className="p-3 md:p-4 rounded-tl-xl border-b border-gray-200 dark:border-zinc-800">Day</th><th className="p-3 md:p-4 border-b border-gray-200 dark:border-zinc-800">Time</th><th className="p-3 md:p-4 border-b border-gray-200 dark:border-zinc-800">Subject</th><th className="p-3 md:p-4 border-b border-gray-200 dark:border-zinc-800">Type</th><th className="p-3 md:p-4 rounded-tr-xl border-b border-gray-200 dark:border-zinc-800">Allocated Room</th></tr></thead>
           <tbody>
             {filteredTimetable.length === 0 ? (
-              <tr><td colSpan="5" className="p-6 md:p-8 text-center text-gray-500 dark:text-zinc-500">No scheduled sessions found for Year {filterYear}, Semester {filterSem}.</td></tr>
+              <tr><td colSpan="5" className="p-6 md:p-8 text-center text-gray-500 dark:text-zinc-500">No scheduled sessions found for Year {studentYear}, Semester {studentSem}.</td></tr>
             ) : (
               filteredTimetable.map(item => (
                 <tr key={item.id} className="border-b border-gray-100 dark:border-zinc-800/40 hover:bg-gray-50 dark:hover:bg-zinc-800/20 transition">
@@ -581,11 +615,23 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
     return dates;
   }, [role]);
 
+  // 4. TIMEZONE FIX: Convert times to ISO before sending to backend
   const handleBooking = async (e) => {
     e.preventDefault();
     if (!selectedRoomId) return setFeedback({ type: 'error', text: 'No room selected.' });
     try {
-      const res = await axios.post('https://campussync-api-pwdr.onrender.com/api/bookings', { roomId: selectedRoomId, startTime: `${selectedDate}T${startTime}:00`, endTime: `${selectedDate}T${endTime}:00`, purpose: purpose || 'Reserved', yearAllocated: parseInt(targetYear), semesterAllocated: parseInt(targetSemester) }, { headers: { Authorization: `Bearer ${token}` } });
+      const startIso = new Date(`${selectedDate}T${startTime}:00`).toISOString();
+      const endIso = new Date(`${selectedDate}T${endTime}:00`).toISOString();
+
+      const res = await axios.post('https://campussync-api-pwdr.onrender.com/api/bookings', { 
+        roomId: selectedRoomId, 
+        startTime: startIso, 
+        endTime: endIso, 
+        purpose: purpose || 'Reserved', 
+        yearAllocated: parseInt(targetYear), 
+        semesterAllocated: parseInt(targetSemester) 
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      
       setFeedback({ type: 'success', text: res.data.message });
       if (onBookingSuccess) onBookingSuccess();
     } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Conflict detected.' }); }
