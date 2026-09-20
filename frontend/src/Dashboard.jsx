@@ -608,12 +608,16 @@ function StudentDashboard() {
 
   useEffect(() => {
     axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable').then(res => setTimetable(res.data)).catch(()=>{});
-    // --- FIX: Ensure students only see APPROVED requests ---
     axios.get('https://campussync-api-pwdr.onrender.com/api/bookings').then(res => setOverrides(res.data.filter(b => b.status === 'approved'))).catch(()=>{});
   }, []);
 
-  const todayStr = new Date().toLocaleDateString();
-  const todaysOverrides = overrides.filter(o => String(o.year_allocated) === studentYear && String(o.semester_allocated) === studentSem && new Date(o.start_time).toLocaleDateString() === todayStr);
+  const now = new Date();
+  const upcomingOverrides = overrides.filter(o => 
+    String(o.year_allocated) === String(studentYear) && 
+    String(o.semester_allocated) === String(studentSem) && 
+    new Date(o.end_time) >= now // Keep showing it as long as the class hasn't finished
+  );
+
   const filteredTimetable = timetable.filter(t => String(t.year) === String(studentYear) && String(t.semester) === String(studentSem));
 
   return (
@@ -621,7 +625,7 @@ function StudentDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-4 md:pb-6">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">Student Timetable Portal</h1>
-          <p className="text-gray-500 dark:text-zinc-400 text-xs md:text-sm mt-1">View scheduled classes and live room changes.</p>
+          <p className="text-gray-500 dark:text-zinc-400 text-xs md:text-sm mt-1">View scheduled classes and upcoming room changes.</p>
         </div>
         <div className="flex flex-row gap-3 w-full sm:w-auto">
           <span className="flex-1 sm:flex-none text-center bg-blue-50 dark:bg-indigo-900/20 border border-blue-200 dark:border-indigo-800/50 text-blue-700 dark:text-indigo-400 px-4 py-2 rounded-xl text-sm font-bold shadow-sm">
@@ -633,26 +637,30 @@ function StudentDashboard() {
         </div>
       </div>
 
-      {/* --- FIX: Display confirmed overrides beautifully to students --- */}
-      {todaysOverrides.length > 0 && (
+      {upcomingOverrides.length > 0 && (
         <div className="bg-blue-50 dark:bg-indigo-950/40 border border-blue-200 dark:border-indigo-500/50 rounded-2xl md:rounded-3xl p-5 md:p-6 shadow-sm mb-6">
-          <h3 className="text-blue-800 dark:text-indigo-300 font-bold mb-4 flex items-center gap-2 text-sm md:text-base">📢 Extra Classes & Room Overrides (Confirmed)</h3>
+          <h3 className="text-blue-800 dark:text-indigo-300 font-bold mb-4 flex items-center gap-2 text-sm md:text-base">📢 Upcoming Extra Classes & Room Overrides</h3>
           <div className="grid gap-3">
-            {todaysOverrides.map(o => (
-              <div key={o.id} className="bg-white dark:bg-zinc-950/80 p-4 rounded-xl flex flex-col sm:flex-row sm:justify-between border border-blue-200 dark:border-indigo-900/30 sm:items-center shadow-sm gap-2">
-                <div>
-                  <span className="text-gray-900 dark:text-white font-bold text-sm md:text-base break-words">
-                    {o.purpose}
-                    <span className="bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 text-[9px] px-2 py-0.5 rounded font-bold uppercase ml-2 align-middle">Extra Class</span>
-                  </span>
-                  <span className="text-gray-500 dark:text-zinc-400 text-[10px] md:text-xs block mt-1">Hosted by: {o.user_name}</span>
+            {upcomingOverrides.map(o => {
+              const classDate = new Date(o.start_time);
+              const dateString = classDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+              
+              return (
+                <div key={o.id} className="bg-white dark:bg-zinc-950/80 p-4 rounded-xl flex flex-col sm:flex-row sm:justify-between border border-blue-200 dark:border-indigo-900/30 sm:items-center shadow-sm gap-2">
+                  <div>
+                    <span className="text-gray-900 dark:text-white font-bold text-sm md:text-base break-words">
+                      {o.purpose.replace(/\s*\(Pref:.*?\)/, '')}
+                      <span className="bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 text-[9px] px-2 py-0.5 rounded font-bold uppercase ml-2 align-middle">Confirmed</span>
+                    </span>
+                    <span className="text-gray-500 dark:text-zinc-400 text-[10px] md:text-xs block mt-1">Hosted by: {o.user_name}</span>
+                  </div>
+                  <div className="sm:text-right">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-black block text-base md:text-lg">{o.room_name}</span>
+                    <span className="text-amber-600 dark:text-amber-300 text-[10px] md:text-[11px] font-bold">{dateString} • {classDate.toLocaleTimeString([], {timeStyle: 'short'})} - {new Date(o.end_time).toLocaleTimeString([], {timeStyle: 'short'})}</span>
+                  </div>
                 </div>
-                <div className="sm:text-right">
-                  <span className="text-emerald-600 dark:text-emerald-400 font-black block text-base md:text-lg">{o.room_name}</span>
-                  <span className="text-amber-600 dark:text-amber-300 text-[10px] md:text-[11px] font-bold">{new Date(o.start_time).toLocaleTimeString([], {timeStyle: 'short'})} - {new Date(o.end_time).toLocaleTimeString([], {timeStyle: 'short'})}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
