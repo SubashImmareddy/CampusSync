@@ -15,7 +15,7 @@ app.use(helmet());
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, 
   max: 10, 
-  skipSuccessfulRequests: true, // Ignores successful logins
+  skipSuccessfulRequests: true, 
   message: { error: 'Too many login attempts from this IP, please try again after 15 minutes.' }
 });
 
@@ -361,18 +361,27 @@ app.post('/api/bookings', verifyToken, async (req, res) => {
       if (new Date(startTime) > maxDate) return res.status(403).json({ error: 'Faculty restriction: 7 days max.' });
     }
 
-    // --- FIX: Accurately set the status based on whether it is an override request ---
     const finalStatus = isPendingRequest ? 'pending' : 'approved';
 
-    // Only strictly block if they are trying to force an 'approved' booking
     if (!isPendingRequest) {
       const conflictCheck = await pool.query(`SELECT * FROM bookings WHERE room_id = $1 AND (start_time < $3 AND end_time > $2) AND status = 'approved'`, [roomId, startTime, endTime]);
       if (conflictCheck.rows.length > 0) return res.status(409).json({ error: 'Room conflict detected.' });
     }
     
-    // Save to database with the correct 'pending' or 'approved' status
     await pool.query('INSERT INTO bookings (room_id, user_id, start_time, end_time, purpose, is_semester_fixed, status, year_allocated, semester_allocated) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [roomId, req.user.id, startTime, endTime, purpose, userRole === 'admin', finalStatus, yearAllocated, semesterAllocated]);
     
+    // --- AUTOMATED STUDENT NOTIFICATION ---
+    // If a room is instantly confirmed, notify the affected students immediately.
+    if (finalStatus === 'approved' && yearAllocated && semesterAllocated) {
+      const rInfo = await pool.query('SELECT name FROM rooms WHERE id = $1', [roomId]);
+      const students = await pool.query('SELECT id FROM users WHERE role = $1 AND year = $2 AND semester = $3', ['student', yearAllocated, semesterAllocated]);
+      const dateStr = new Date(startTime).toLocaleDateString('en-US');
+      
+      for (let student of students.rows) {
+        await pool.query('INSERT INTO notifications (user_id, message) VALUES ($1, $2)', [student.id, `Extra Class: "${purpose}" is scheduled in ${rInfo.rows[0].name} on ${dateStr}.`]);
+      }
+    }
+
     res.status(201).json({ message: isPendingRequest ? 'Override request submitted to Admin!' : 'Reservation confirmed!' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -412,9 +421,11 @@ app.put('/api/bookings/:id', verifyToken, async (req, res) => {
   try {
     if (req.user.role !== 'admin') return res.status(403).json({ error: 'Unauthorized' });
     const { action, notes, newRoomId } = req.body;
-    const bInfo = await pool.query('SELECT user_id, purpose, start_time, end_time FROM bookings WHERE id = $1', [req.params.id]);
+    
+    // Fetch existing booking info so we know who to notify
+    const bInfo = await pool.query('SELECT user_id, purpose, start_time, end_time, year_allocated, semester_allocated FROM bookings WHERE id = $1', [req.params.id]);
     if (bInfo.rows.length === 0) return res.status(404).json({error: 'Booking not found'});
-    const { user_id, purpose, start_time, end_time } = bInfo.rows[0];
+    const { user_id, purpose, start_time, end_time, year_allocated, semester_allocated } = bInfo.rows[0];
 
     if (action === 'reject') {
       await pool.query('UPDATE bookings SET status = $1, admin_notes = $2 WHERE id = $3', ['rejected', notes, req.params.id]);
@@ -423,14 +434,24 @@ app.put('/api/bookings/:id', verifyToken, async (req, res) => {
     }
 
     if (action === 'reallocate') {
-      const conflict = await pool.query('SELECT * FROM bookings WHERE room_id = $1 AND id != $2 AND (start_time < $4 AND end_time > $3) AND status = $5', [newRoomId, req.params.id, start_time, end_time, 'approved']);
-      if (conflict.rows.length > 0) return res.status(409).json({ error: 'The selected alternate room is also busy.' });
-
-      // --- FIX: Change the status to 'approved' once the admin accepts it ---
       await pool.query('UPDATE bookings SET room_id = $1, admin_notes = $2, status = $4 WHERE id = $3', [newRoomId, 'Approved & Moved by Admin', req.params.id, 'approved']);
       const rInfo = await pool.query('SELECT name FROM rooms WHERE id = $1', [newRoomId]);
+      
+      // Notify the Faculty who requested it
       await pool.query('INSERT INTO notifications (user_id, message) VALUES ($1, $2)', [user_id, `URGENT: Your booking "${purpose}" has been approved and allocated to ${rInfo.rows[0].name}.`]);
-      return res.json({ message: 'Room allocated and Faculty notified.' });
+      
+      // --- AUTOMATED STUDENT NOTIFICATION ---
+      // Notify all students in the assigned year/sem that the extra class is confirmed
+      if (year_allocated && semester_allocated) {
+        const students = await pool.query('SELECT id FROM users WHERE role = $1 AND year = $2 AND semester = $3', ['student', year_allocated, semester_allocated]);
+        const dateStr = new Date(start_time).toLocaleDateString('en-US');
+        
+        for (let student of students.rows) {
+          await pool.query('INSERT INTO notifications (user_id, message) VALUES ($1, $2)', [student.id, `Extra Class: "${purpose}" is scheduled in ${rInfo.rows[0].name} on ${dateStr}.`]);
+        }
+      }
+
+      return res.json({ message: 'Room allocated and Faculty & Students notified.' });
     }
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

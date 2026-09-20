@@ -122,7 +122,6 @@ function AdminOverview({ rooms, bookings }) {
   const now = new Date(); const currentDay = now.toLocaleDateString('en-US', { weekday: 'long' }); 
   const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-  // Filter rooms beautifully instead of a massive grid
   const floorRooms = rooms.filter(r => r.name.startsWith(selectedFloor));
   const lectureHalls = floorRooms.filter(r => r.type.includes('Lecture'));
   const computerLabs = floorRooms.filter(r => r.type.includes('Lab'));
@@ -308,6 +307,12 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
   const [newRoomId, setNewRoomId] = useState('');
   const [clearFilter, setClearFilter] = useState('all');
   const [actionFeedback, setActionFeedback] = useState({ type: '', text: '' });
+  
+  const [masterTimetable, setMasterTimetable] = useState([]);
+  useEffect(() => {
+    axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable')
+      .then(res => setMasterTimetable(res.data)).catch(()=>{});
+  }, []);
 
   const executeAction = async (id, action, notes = '') => {
     let payload = { action }; if (action === 'reallocate') payload.newRoomId = newRoomId; else payload.notes = notes;
@@ -323,9 +328,43 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
     }
   };
 
-  const handleActionClick = (id, action) => {
-    if (action === 'reallocate') { if (!newRoomId) return; executeAction(id, action); }
-    if (action === 'reject') { setDialog({ type: 'prompt', title: 'Reject Request', message: 'Provide a reason for rejection:', placeholder: 'e.g., Room maintenance...', confirmText: 'Reject Request', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: (notes) => { executeAction(id, 'reject', notes); setDialog(null); } }); }
+  const getRoomStatus = (roomId, b) => {
+    const bStart = new Date(b.start_time);
+    const bEnd = new Date(b.end_time);
+    const dayOfWeek = bStart.toLocaleDateString('en-US', { weekday: 'long' });
+    const timeStart = bStart.toTimeString().slice(0, 5);
+    const timeEnd = bEnd.toTimeString().slice(0, 5);
+
+    const room = rooms.find(r => String(r.id) === String(roomId));
+    if(!room) return 'Available';
+
+    const manualConflict = bookings.some(ob => ob.id !== b.id && ob.room_name === room.name && ob.status === 'approved' && new Date(ob.start_time) < bEnd && new Date(ob.end_time) > bStart);
+    const masterConflict = masterTimetable.some(t => t.room_name === room.name && t.day_of_week === dayOfWeek && (timeStart < t.end_time.slice(0,5) && timeEnd > t.start_time.slice(0,5)));
+
+    return manualConflict || masterConflict ? 'Occupied' : 'Available';
+  };
+
+  const handleActionClick = (b, action) => {
+    if (action === 'reallocate') { 
+      if (!newRoomId) return; 
+      
+      const status = getRoomStatus(newRoomId, b);
+      if (status === 'Occupied') {
+        setDialog({
+          type: 'confirm',
+          title: '⚠️ Force Override Warning',
+          message: 'This room already has a class or event scheduled for this time. Continuing will forcefully override the existing schedule for THIS DATE ONLY. Do you want to proceed?',
+          confirmText: 'Force Override',
+          confirmColor: 'bg-amber-600 hover:bg-amber-700',
+          onConfirm: () => { executeAction(b.id, action); setDialog(null); }
+        });
+        return;
+      }
+      executeAction(b.id, action); 
+    }
+    if (action === 'reject') { 
+      setDialog({ type: 'prompt', title: 'Reject Request', message: 'Provide a reason for rejection:', placeholder: 'e.g., Room maintenance...', confirmText: 'Reject Request', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: (notes) => { executeAction(b.id, 'reject', notes); setDialog(null); } }); 
+    }
   };
   
   const promptClearRejected = () => setDialog({ type: 'confirm', title: 'Clear Records', message: `Delete ${clearFilter === 'all' ? 'ALL' : '24h old'} rejected requests?`, confirmText: 'Clear Records', confirmColor: 'bg-red-600 hover:bg-red-700', onConfirm: async () => { try { await axios.delete(`https://campussync-api-pwdr.onrender.com/api/bookings/clear-rejected?filter=${clearFilter}`, { headers: { Authorization: `Bearer ${token}` } }); refreshBookings(); } catch (err) {} setDialog(null); } });
@@ -350,36 +389,53 @@ function AdminBooking({ rooms, bookings, token, refreshBookings }) {
         )}
 
         <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1 md:pr-2">
-          {bookings.map(b => (
-            <div key={b.id} className={`p-4 rounded-xl flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4 transition border ${b.status === 'pending' ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-700/50' : 'bg-gray-50 dark:bg-zinc-950 border-gray-200 dark:border-zinc-800'}`}>
-              <div>
-                {b.status === 'pending' && <span className="inline-block bg-amber-200 dark:bg-amber-900 text-amber-800 dark:text-amber-200 text-[10px] px-2 py-0.5 rounded font-bold uppercase mb-2 animate-pulse">Action Required</span>}
-                <p className="font-bold text-blue-600 dark:text-blue-400 text-base md:text-lg">{b.room_name}</p>
-                <p className="text-xs md:text-sm text-gray-700 dark:text-zinc-300 font-semibold break-words">{b.user_name} <span className="font-normal text-[10px] md:text-xs text-gray-500 dark:text-zinc-400">({b.purpose})</span></p>
-                {b.year_allocated && <p className="text-[10px] md:text-[11px] text-amber-600 dark:text-amber-400 mt-1">Target: Y{b.year_allocated}, S{b.semester_allocated}</p>}
-                <p className="text-[10px] md:text-xs text-gray-500 dark:text-zinc-400 mt-1">{new Date(b.start_time).toLocaleString()} - {new Date(b.end_time).toLocaleTimeString()}</p>
-              </div>
-              {(b.status === 'approved' || b.status === 'pending') && (
-                <div className="flex flex-col gap-2 w-full xl:w-auto mt-2 xl:mt-0">
-                  {reallocatingId === b.id ? (
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-gray-100 dark:bg-zinc-900 p-2 rounded-lg border border-gray-300 dark:border-indigo-500/30">
-                      <select value={newRoomId} onChange={e=>setNewRoomId(e.target.value)} className="bg-white dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 rounded px-2 py-1 text-sm text-gray-900 dark:text-white w-full sm:w-auto"><option value="">-- New Room --</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
-                      <div className="flex gap-2">
-                        <button onClick={() => handleActionClick(b.id, 'reallocate')} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs px-2 py-1.5 rounded transition">Confirm</button>
-                        <button onClick={() => setReallocatingId(null)} className="flex-1 text-gray-500 dark:text-zinc-400 hover:text-gray-900 text-xs px-2 transition">Cancel</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex gap-2">
-                      <button onClick={()=>setReallocatingId(b.id)} className="flex-1 xl:flex-none bg-indigo-50 dark:bg-indigo-900/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 px-3 md:px-4 py-2 rounded-lg text-xs font-bold border border-indigo-200 dark:border-indigo-700/50 transition text-center whitespace-nowrap">{b.status === 'pending' ? 'Allocate Room' : 'Change Room'}</button>
-                      <button onClick={()=>handleActionClick(b.id, 'reject')} className="flex-1 xl:flex-none bg-red-50 dark:bg-rose-900/50 hover:bg-red-100 text-red-700 dark:text-rose-300 px-3 md:px-4 py-2 rounded-lg text-xs font-bold border border-red-200 dark:border-rose-700/50 transition text-center">Reject</button>
-                    </div>
-                  )}
+          {bookings.map(b => {
+            const availableRooms = rooms.filter(r => getRoomStatus(r.id, b) === 'Available');
+            const occupiedRooms = rooms.filter(r => getRoomStatus(r.id, b) === 'Occupied');
+
+            return (
+              <div key={b.id} className={`p-4 rounded-xl flex flex-col xl:flex-row xl:justify-between xl:items-center gap-4 transition border ${b.status === 'pending' ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-700/50' : 'bg-gray-50 dark:bg-zinc-950 border-gray-200 dark:border-zinc-800'}`}>
+                <div>
+                  {b.status === 'pending' && <span className="inline-block bg-amber-200 dark:bg-amber-900 text-amber-800 dark:text-amber-200 text-[10px] px-2 py-0.5 rounded font-bold uppercase mb-2 animate-pulse">Action Required</span>}
+                  <p className="font-bold text-blue-600 dark:text-blue-400 text-base md:text-lg">{b.room_name}</p>
+                  <p className="text-xs md:text-sm text-gray-700 dark:text-zinc-300 font-semibold break-words">{b.user_name} <span className="font-normal text-[10px] md:text-xs text-gray-500 dark:text-zinc-400">({b.purpose})</span></p>
+                  {b.year_allocated && <p className="text-[10px] md:text-[11px] text-amber-600 dark:text-amber-400 mt-1">Target: Y{b.year_allocated}, S{b.semester_allocated}</p>}
+                  <p className="text-[10px] md:text-xs text-gray-500 dark:text-zinc-400 mt-1">{new Date(b.start_time).toLocaleString()} - {new Date(b.end_time).toLocaleTimeString()}</p>
                 </div>
-              )}
-              {b.status === 'rejected' && <div className="text-left xl:text-right mt-2 xl:mt-0"><span className="inline-block bg-red-100 dark:bg-rose-950 text-red-600 dark:text-rose-500 text-[10px] md:text-xs px-2 md:px-3 py-1 rounded font-bold uppercase">Rejected</span><span className="text-[9px] md:text-[10px] text-gray-500 dark:text-zinc-500 mt-1 block break-words">Reason: {b.admin_notes}</span></div>}
-            </div>
-          ))}
+                {(b.status === 'approved' || b.status === 'pending') && (
+                  <div className="flex flex-col gap-2 w-full xl:w-auto mt-2 xl:mt-0">
+                    {reallocatingId === b.id ? (
+                      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-gray-100 dark:bg-zinc-900 p-2 rounded-lg border border-gray-300 dark:border-indigo-500/30">
+                        <select value={newRoomId} onChange={e=>setNewRoomId(e.target.value)} className="bg-white dark:bg-zinc-950 border border-gray-300 dark:border-zinc-700 rounded px-2 py-1 text-sm text-gray-900 dark:text-white w-full sm:w-auto outline-none">
+                          <option value="">-- Select Room --</option>
+                          {availableRooms.length > 0 && (
+                            <optgroup label="✅ AVAILABLE ROOMS">
+                              {availableRooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                            </optgroup>
+                          )}
+                          {occupiedRooms.length > 0 && (
+                            <optgroup label="⚠️ OCCUPIED (FORCE OVERRIDE)">
+                              {occupiedRooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+                            </optgroup>
+                          )}
+                        </select>
+                        <div className="flex gap-2">
+                          <button onClick={() => handleActionClick(b, 'reallocate')} className="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs px-2 py-1.5 rounded transition">Confirm</button>
+                          <button onClick={() => setReallocatingId(null)} className="flex-1 text-gray-500 dark:text-zinc-400 hover:text-gray-900 text-xs px-2 transition">Cancel</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex gap-2">
+                        <button onClick={()=>setReallocatingId(b.id)} className="flex-1 xl:flex-none bg-indigo-50 dark:bg-indigo-900/50 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 px-3 md:px-4 py-2 rounded-lg text-xs font-bold border border-indigo-200 dark:border-indigo-700/50 transition text-center whitespace-nowrap">{b.status === 'pending' ? 'Allocate Room' : 'Change Room'}</button>
+                        <button onClick={()=>handleActionClick(b, 'reject')} className="flex-1 xl:flex-none bg-red-50 dark:bg-rose-900/50 hover:bg-red-100 text-red-700 dark:text-rose-300 px-3 md:px-4 py-2 rounded-lg text-xs font-bold border border-red-200 dark:border-rose-700/50 transition text-center">Reject</button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {b.status === 'rejected' && <div className="text-left xl:text-right mt-2 xl:mt-0"><span className="inline-block bg-red-100 dark:bg-rose-950 text-red-600 dark:text-rose-500 text-[10px] md:text-xs px-2 md:px-3 py-1 rounded font-bold uppercase">Rejected</span><span className="text-[9px] md:text-[10px] text-gray-500 dark:text-zinc-500 mt-1 block break-words">Reason: {b.admin_notes}</span></div>}
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>
@@ -552,6 +608,7 @@ function StudentDashboard() {
 
   useEffect(() => {
     axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable').then(res => setTimetable(res.data)).catch(()=>{});
+    // --- FIX: Ensure students only see APPROVED requests ---
     axios.get('https://campussync-api-pwdr.onrender.com/api/bookings').then(res => setOverrides(res.data.filter(b => b.status === 'approved'))).catch(()=>{});
   }, []);
 
@@ -576,14 +633,24 @@ function StudentDashboard() {
         </div>
       </div>
 
+      {/* --- FIX: Display confirmed overrides beautifully to students --- */}
       {todaysOverrides.length > 0 && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/50 rounded-2xl md:rounded-3xl p-5 md:p-6 shadow-sm">
-          <h3 className="text-amber-700 dark:text-amber-400 font-bold mb-4 flex items-center gap-2 text-sm md:text-base">⚠️ Today's Room Changes & Special Events</h3>
+        <div className="bg-blue-50 dark:bg-indigo-950/40 border border-blue-200 dark:border-indigo-500/50 rounded-2xl md:rounded-3xl p-5 md:p-6 shadow-sm mb-6">
+          <h3 className="text-blue-800 dark:text-indigo-300 font-bold mb-4 flex items-center gap-2 text-sm md:text-base">📢 Extra Classes & Room Overrides (Confirmed)</h3>
           <div className="grid gap-3">
             {todaysOverrides.map(o => (
-              <div key={o.id} className="bg-white dark:bg-zinc-950/80 p-4 rounded-xl flex flex-col sm:flex-row sm:justify-between border border-amber-200 dark:border-amber-900/30 sm:items-center shadow-sm gap-2">
-                <div><span className="text-gray-900 dark:text-white font-bold block text-sm md:text-base break-words">{o.purpose}</span><span className="text-gray-500 dark:text-zinc-400 text-[10px] md:text-xs">Hosted by: {o.user_name}</span></div>
-                <div className="sm:text-right"><span className="text-emerald-600 dark:text-emerald-400 font-black block text-base md:text-lg">{o.room_name}</span><span className="text-amber-600 dark:text-amber-300 text-[10px] md:text-[11px] font-bold">{new Date(o.start_time).toLocaleTimeString([], {timeStyle: 'short'})} - {new Date(o.end_time).toLocaleTimeString([], {timeStyle: 'short'})}</span></div>
+              <div key={o.id} className="bg-white dark:bg-zinc-950/80 p-4 rounded-xl flex flex-col sm:flex-row sm:justify-between border border-blue-200 dark:border-indigo-900/30 sm:items-center shadow-sm gap-2">
+                <div>
+                  <span className="text-gray-900 dark:text-white font-bold text-sm md:text-base break-words">
+                    {o.purpose}
+                    <span className="bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 text-[9px] px-2 py-0.5 rounded font-bold uppercase ml-2 align-middle">Extra Class</span>
+                  </span>
+                  <span className="text-gray-500 dark:text-zinc-400 text-[10px] md:text-xs block mt-1">Hosted by: {o.user_name}</span>
+                </div>
+                <div className="sm:text-right">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-black block text-base md:text-lg">{o.room_name}</span>
+                  <span className="text-amber-600 dark:text-amber-300 text-[10px] md:text-[11px] font-bold">{new Date(o.start_time).toLocaleTimeString([], {timeStyle: 'short'})} - {new Date(o.end_time).toLocaleTimeString([], {timeStyle: 'short'})}</span>
+                </div>
               </div>
             ))}
           </div>
@@ -629,8 +696,6 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
   
   const [masterTimetable, setMasterTimetable] = useState([]);
-
-  // 1. ADDED: Request Mode States
   const [requestMode, setRequestMode] = useState(false);
   const [prefType, setPrefType] = useState('Theory (Lecture Hall)');
   const [prefFloor, setPrefFloor] = useState('Any Floor');
@@ -672,7 +737,6 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
       return false;
     });
 
-    // 2. FIX: Faculty Request Workflow Trigger
     if (isDoubleBooked && role === 'faculty' && !requestMode) {
       setRequestMode(true);
       return setFeedback({ type: 'error', text: 'Room is occupied! You can submit an override request below.' });
@@ -685,8 +749,6 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
     try {
       const startIso = new Date(`${selectedDate}T${startTime}:00`).toISOString();
       const endIso = new Date(`${selectedDate}T${endTime}:00`).toISOString();
-      
-      // Pack the preferences into the purpose if it's a request
       const finalPurpose = requestMode ? `${purpose} (Pref: ${prefType}, ${prefFloor})` : purpose;
 
       const res = await axios.post('https://campussync-api-pwdr.onrender.com/api/bookings', { 
@@ -696,11 +758,11 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
         purpose: finalPurpose || 'Reserved', 
         yearAllocated: parseInt(targetYear), 
         semesterAllocated: parseInt(targetSemester),
-        isPendingRequest: requestMode // Send the flag to backend
+        isPendingRequest: requestMode
       }, { headers: { Authorization: `Bearer ${token}` } });
       
       setFeedback({ type: 'success', text: res.data.message });
-      setRequestMode(false); // reset the mode
+      setRequestMode(false); 
       if (onBookingSuccess) onBookingSuccess();
     } catch (err) { setFeedback({ type: 'error', text: err.response?.data?.error || 'Conflict detected on server.' }); }
   };
@@ -723,7 +785,6 @@ function BookingPanel({ role, rooms, token, onBookingSuccess }) {
           </div>
         </div>
 
-        {/* 3. FIX: Show preference selectors if in Request Mode */}
         {requestMode ? (
           <div className="bg-amber-100 dark:bg-amber-900/40 p-4 rounded-xl border border-amber-200 dark:border-amber-700/50 mb-4 animate-fade-in">
             <h4 className="text-sm font-bold text-amber-800 dark:text-amber-200 mb-3">Administrator Preferences</h4>
