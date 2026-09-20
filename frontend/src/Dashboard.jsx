@@ -605,11 +605,16 @@ function StudentDashboard() {
   
   const studentYear = localStorage.getItem('year') || '1';
   const studentSem = localStorage.getItem('semester') || '1';
+  // 1. FIX: Grab the secure token
+  const token = localStorage.getItem('token');
 
   useEffect(() => {
     axios.get('https://campussync-api-pwdr.onrender.com/api/semester/timetable').then(res => setTimetable(res.data)).catch(()=>{});
-    axios.get('https://campussync-api-pwdr.onrender.com/api/bookings').then(res => setOverrides(res.data.filter(b => b.status === 'approved'))).catch(()=>{});
-  }, []);
+    // 2. FIX: Attach the secure token to the bookings request so the backend allows it
+    axios.get('https://campussync-api-pwdr.onrender.com/api/bookings', { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => setOverrides(res.data.filter(b => b.status === 'approved')))
+      .catch(()=>{});
+  }, [token]);
 
   const now = new Date();
   const upcomingOverrides = overrides.filter(o => 
