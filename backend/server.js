@@ -12,11 +12,10 @@ app.use(cors());
 app.use(express.json());
 app.use(helmet()); 
 
-// --- FIX: Added skipSuccessfulRequests ---
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, 
   max: 10, 
-  skipSuccessfulRequests: true, // Ignores successful logins (Status 200)
+  skipSuccessfulRequests: true, // Ignores successful logins
   message: { error: 'Too many login attempts from this IP, please try again after 15 minutes.' }
 });
 
@@ -354,17 +353,27 @@ app.put('/api/notifications/:id/read', verifyToken, async (req, res) => {
 // ==========================================
 app.post('/api/bookings', verifyToken, async (req, res) => {
   try {
-    const { roomId, startTime, endTime, purpose, yearAllocated, semesterAllocated } = req.body;
+    const { roomId, startTime, endTime, purpose, yearAllocated, semesterAllocated, isPendingRequest } = req.body;
     const userRole = req.user.role;
+    
     if (userRole === 'faculty') {
       const maxDate = new Date(); maxDate.setDate(maxDate.getDate() + 7); 
       if (new Date(startTime) > maxDate) return res.status(403).json({ error: 'Faculty restriction: 7 days max.' });
     }
-    const conflictCheck = await pool.query(`SELECT * FROM bookings WHERE room_id = $1 AND (start_time < $3 AND end_time > $2) AND status != 'rejected'`, [roomId, startTime, endTime]);
-    if (conflictCheck.rows.length > 0) return res.status(409).json({ error: 'Room conflict detected.' });
+
+    // --- FIX: Accurately set the status based on whether it is an override request ---
+    const finalStatus = isPendingRequest ? 'pending' : 'approved';
+
+    // Only strictly block if they are trying to force an 'approved' booking
+    if (!isPendingRequest) {
+      const conflictCheck = await pool.query(`SELECT * FROM bookings WHERE room_id = $1 AND (start_time < $3 AND end_time > $2) AND status = 'approved'`, [roomId, startTime, endTime]);
+      if (conflictCheck.rows.length > 0) return res.status(409).json({ error: 'Room conflict detected.' });
+    }
     
-    await pool.query('INSERT INTO bookings (room_id, user_id, start_time, end_time, purpose, is_semester_fixed, status, year_allocated, semester_allocated) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [roomId, req.user.id, startTime, endTime, purpose, userRole === 'admin', 'approved', yearAllocated, semesterAllocated]);
-    res.status(201).json({ message: 'Reservation confirmed!' });
+    // Save to database with the correct 'pending' or 'approved' status
+    await pool.query('INSERT INTO bookings (room_id, user_id, start_time, end_time, purpose, is_semester_fixed, status, year_allocated, semester_allocated) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)', [roomId, req.user.id, startTime, endTime, purpose, userRole === 'admin', finalStatus, yearAllocated, semesterAllocated]);
+    
+    res.status(201).json({ message: isPendingRequest ? 'Override request submitted to Admin!' : 'Reservation confirmed!' });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -414,13 +423,14 @@ app.put('/api/bookings/:id', verifyToken, async (req, res) => {
     }
 
     if (action === 'reallocate') {
-      const conflict = await pool.query('SELECT * FROM bookings WHERE room_id = $1 AND id != $2 AND (start_time < $4 AND end_time > $3) AND status != $5', [newRoomId, req.params.id, start_time, end_time, 'rejected']);
+      const conflict = await pool.query('SELECT * FROM bookings WHERE room_id = $1 AND id != $2 AND (start_time < $4 AND end_time > $3) AND status = $5', [newRoomId, req.params.id, start_time, end_time, 'approved']);
       if (conflict.rows.length > 0) return res.status(409).json({ error: 'The selected alternate room is also busy.' });
 
-      await pool.query('UPDATE bookings SET room_id = $1, admin_notes = $2 WHERE id = $3', [newRoomId, 'Moved by Admin', req.params.id]);
+      // --- FIX: Change the status to 'approved' once the admin accepts it ---
+      await pool.query('UPDATE bookings SET room_id = $1, admin_notes = $2, status = $4 WHERE id = $3', [newRoomId, 'Approved & Moved by Admin', req.params.id, 'approved']);
       const rInfo = await pool.query('SELECT name FROM rooms WHERE id = $1', [newRoomId]);
-      await pool.query('INSERT INTO notifications (user_id, message) VALUES ($1, $2)', [user_id, `URGENT: Your booking "${purpose}" has been re-allocated to ${rInfo.rows[0].name}.`]);
-      return res.json({ message: 'Room reallocated and Faculty notified.' });
+      await pool.query('INSERT INTO notifications (user_id, message) VALUES ($1, $2)', [user_id, `URGENT: Your booking "${purpose}" has been approved and allocated to ${rInfo.rows[0].name}.`]);
+      return res.json({ message: 'Room allocated and Faculty notified.' });
     }
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
