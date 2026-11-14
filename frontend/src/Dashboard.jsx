@@ -36,7 +36,7 @@ export default function Dashboard() {
       </div>
 
       <footer className="py-2 text-center text-[10px] md:text-xs font-medium text-gray-500 dark:text-zinc-500 border-t border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 z-40">
-        © 2026 Subash Reddy. All rights reserved.
+        © 2026 CampusSync. All rights reserved.
       </footer>
       
     </div>
