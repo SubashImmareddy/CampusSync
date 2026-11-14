@@ -146,7 +146,7 @@ export default function Login() {
 
       {/* --- PROPER TAILWIND FOOTER --- */}
       <footer className="mt-8 text-center text-sm font-medium text-gray-500 dark:text-zinc-500">
-        © 2026 Subash Reddy. All rights reserved.
+        © 2026 CampusSync. All rights reserved.
       </footer>
 
     </div>
